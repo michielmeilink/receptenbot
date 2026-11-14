@@ -27,3 +27,11 @@ Behoud dezelfde /exec-URL en bestaande toegangsinstellingen.
 
 GitHub Pages moet onder **Settings → Pages → Enforce HTTPS** ingeschakeld staan.
 Het domein is `recepten.michielmeilink.com`, met CNAME naar `michielmeilink.github.io`.
+
+## Ontbrekende foto's aanvullen
+
+Gerechten zonder foto kunnen eenmalig worden aangevuld. Zet per gerecht een
+afbeelding in `fotos-import/<document-id>.jpg`, push, en voer daarna
+[`apps-script/FotosAanvullen.gs`](apps-script/FotosAanvullen.gs) uit in een los
+Apps Script-project. Het script zet de foto's in Drive en koppelt ze aan het
+document. Daarna mag de map `fotos-import/` weer weg.
