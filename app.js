@@ -75,14 +75,53 @@
     updated.textContent = date && !isNaN(date.getTime()) ? "Laatst gewijzigd op " + new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "long", year: "numeric" }).format(date) : "";
   }
 
-  function selectRecipe(id, pushHash) {
-    var recipe = state.recipes.find(function (item) { return item.id === id; });
+  function findRecipe(id) {
+    return state.recipes.find(function (item) { return item.id === id; });
+  }
+
+  function hashId() {
+    try { return decodeURIComponent(location.hash.slice(1)); } catch (error) { return ""; }
+  }
+
+  function markSelected() {
+    Array.prototype.forEach.call(list.querySelectorAll("button"), function (button) {
+      button.setAttribute("aria-current", button.dataset.id === state.selectedId ? "true" : "false");
+    });
+  }
+
+  // Toont een gerecht zonder de browsergeschiedenis aan te passen.
+  function selectRecipe(id, showDetail) {
+    var recipe = findRecipe(id);
     if (!recipe) return;
-    if (pushHash) listScroll = window.scrollY;
-    state.selectedId = id; renderDocument(recipe); renderList(); library.classList.add("show-detail");
-    if (pushHash) history.replaceState(null, "", "#" + encodeURIComponent(id));
+    if (state.selectedId !== id) { state.selectedId = id; renderDocument(recipe); markSelected(); }
+    library.classList.toggle("show-detail", showDetail);
+  }
+
+  // Opent een gerecht na een klik. Vanaf de homepage komt er één stap in de
+  // geschiedenis bij, zodat 'terug' in de browser naar de homepage gaat. Wisselen
+  // tussen gerechten vervangt die stap, zodat 'terug' nooit een rij gerechten afloopt.
+  function openRecipe(id) {
+    if (!findRecipe(id)) return;
+    var url = "#" + encodeURIComponent(id);
+    if (history.state && history.state.recipe) history.replaceState({ recipe: true }, "", url);
+    else { listScroll = window.scrollY; history.pushState({ recipe: true }, "", url); }
+    selectRecipe(id, true);
     window.scrollTo({ top: 0, behavior: "smooth" });
-    if (pushHash) title.focus({ preventScroll: true });
+    title.focus({ preventScroll: true });
+  }
+
+  function showHome() {
+    library.classList.remove("show-detail");
+    var selected = list.querySelector('[aria-current="true"]');
+    if (selected) selected.focus({ preventScroll: true });
+    window.scrollTo({ top: listScroll, behavior: "instant" });
+  }
+
+  // Volgt de adresbalk bij terug/vooruit in de browser.
+  function applyLocation() {
+    var id = hashId();
+    if (findRecipe(id)) { selectRecipe(id, true); window.scrollTo({ top: 0, behavior: "instant" }); }
+    else showHome();
   }
 
   function renderList() {
@@ -90,7 +129,7 @@
     list.textContent = ""; empty.hidden = recipes.length !== 0;
     count.textContent = recipes.length + (recipes.length === 1 ? " gerecht" : " gerechten");
     recipes.forEach(function (recipe) {
-      var button = el("button"); button.type = "button";
+      var button = el("button"); button.type = "button"; button.dataset.id = recipe.id;
       var placeholder = el("span", "recipe-placeholder", recipe.title.charAt(0).toLocaleUpperCase("nl"));
       placeholder.setAttribute("aria-hidden", "true");
       if (validPhoto(recipe.image)) {
@@ -104,7 +143,7 @@
       button.appendChild(el("span", "recipe-name", recipe.title));
       var chevron = el("span", "recipe-chevron", "›"); chevron.setAttribute("aria-hidden", "true"); button.appendChild(chevron);
       button.setAttribute("aria-current", recipe.id === state.selectedId ? "true" : "false");
-      button.addEventListener("click", function () { selectRecipe(recipe.id, true); });
+      button.addEventListener("click", function () { openRecipe(recipe.id); });
       var item = el("li"); item.appendChild(button); list.appendChild(item);
     });
   }
@@ -118,9 +157,15 @@
     state.recipes = data.recipes.slice().sort(function (a, b) { return a.title.localeCompare(b.title, "nl", { sensitivity: "base" }); });
     status.hidden = true; library.hidden = false; renderList();
     if (!state.recipes.length) { title.textContent = "Nog geen gerechten"; content.textContent = "De map Gerechten bevat momenteel geen Google Docs-documenten."; return; }
-    var hashId = decodeURIComponent(location.hash.slice(1));
-    selectRecipe(state.recipes.some(function (item) { return item.id === hashId; }) ? hashId : state.recipes[0].id, false);
-    if (!hashId || !state.recipes.some(function (item) { return item.id === hashId; })) library.classList.remove("show-detail");
+    var id = hashId();
+    if (!findRecipe(id)) { selectRecipe(state.recipes[0].id, false); return; }
+    // Rechtstreeks op een gerecht binnengekomen: zet de homepage eronder in de
+    // geschiedenis, zodat 'terug' daar uitkomt en niet op de vorige website.
+    if (!(history.state && history.state.recipe)) {
+      history.replaceState(null, "", location.pathname + location.search);
+      history.pushState({ recipe: true }, "", "#" + encodeURIComponent(id));
+    }
+    selectRecipe(id, true);
   }
 
   function showError(message) { status.textContent = message; status.classList.add("is-error"); status.hidden = false; library.hidden = true; }
@@ -145,11 +190,10 @@
 
   search.addEventListener("input", function () { state.query = search.value; renderList(); });
   back.addEventListener("click", function () {
-    library.classList.remove("show-detail");
+    if (history.state && history.state.recipe) { history.back(); return; }
     history.replaceState(null, "", location.pathname + location.search);
-    var selected = list.querySelector('[aria-current="true"]');
-    if (selected) selected.focus({ preventScroll: true });
-    window.scrollTo({ top: listScroll, behavior: "instant" });
+    showHome();
   });
+  window.addEventListener("popstate", function () { if (state.recipes.length) applyLocation(); });
   loadRecipes();
 })();
