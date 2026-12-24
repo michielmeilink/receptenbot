@@ -118,7 +118,7 @@ a.action { display: inline-flex; align-items: center; justify-content: center; t
 
 @media (max-width: 760px) {
   .library-body { background: #fff; }
-  .library-header { flex-wrap: nowrap; align-items: center; gap: 10px; background: #fff; }
+  .library-header { flex-wrap: nowrap; align-items: center; gap: 10px; background: #fff; box-shadow: -14px 0 #fff, 14px 0 #fff; }
   .library-header .brand span:last-child { display: none; }
   .search-field input { height: 44px; border: 0; border-radius: 999px; background: #f2f2ee; }
   /* Beeld voorop: twee kolommen foto's, titel eronder. */
@@ -143,6 +143,7 @@ a.action { display: inline-flex; align-items: center; justify-content: center; t
   .document-content h2 { margin-top: 24px; }
   .document-updated { margin: 24px 0 16px; }
   .document-content { font-size: 17px; }
+  .document-content ol { padding-left: 32px; }
   /* Hoofdknop altijd onder de duim. */
   .recipe-detail .actions { position: sticky; bottom: 0; order: 1; flex-wrap: nowrap; margin: auto 0 0; padding: 10px 0; padding-bottom: max(10px, env(safe-area-inset-bottom)); background: #fff; }
   .recipe-detail .solid { flex: 1; min-height: 50px; }
