@@ -305,32 +305,16 @@
     }
   });
 
-  var wake = byId("wake"), sentinel = null, wanted = false, requesting = false;
-  function setWake(on) {
-    wanted = on;
-    wake.setAttribute("aria-pressed", String(on));
-    if (!on && sentinel) { sentinel.release().catch(function () {}); sentinel = null; }
-    if (!on || requesting || sentinel || document.hidden) return;
-    requesting = true;
-    navigator.wakeLock.request("screen").then(function (lock) {
-      requesting = false;
-      if (!wanted) { lock.release(); return; }
-      sentinel = lock;
-      lock.addEventListener("release", function () { if (sentinel !== lock) return; sentinel = null; if (!document.hidden) setWake(false); });
-    }, function () { requesting = false; setWake(false); tell("Het scherm kan niet aan blijven."); });
-  }
-  wake.hidden = !navigator.wakeLock;
-  wake.onclick = function () { setWake(!wanted); };
-  document.addEventListener("visibilitychange", function () { if (wanted) setWake(true); });
-
   function select(recipe) {
-    if (rendered && (!recipe || recipe.id !== rendered.id)) setWake(false);
     state.selectedId = recipe ? recipe.id : "";
     if (recipe && JSON.stringify(recipe) !== JSON.stringify(rendered)) renderDocument(recipe);
     if (!recipe) title.textContent = content.textContent = updated.textContent = "";
     rendered = recipe || null;
     byId("recipe-detail").hidden = !recipe;
     markSelected(); updateToggle();
+    // Altijd de link van de echte site, ook als je lokaal test.
+    if (recipe) byId("whatsapp").href = "https://wa.me/?text=" + encodeURIComponent(
+      (recipe.title + "\n" + document.querySelector("link[rel=canonical]").href + "#" + encodeURIComponent(recipe.id)).replace(/[\ud800-\udbff](?![\udc00-\udfff])|(^|[^\ud800-\udbff])[\udc00-\udfff]/g, "$1"));
   }
 
   function openRecipe(id) {
@@ -352,7 +336,6 @@
     status.hidden = onList || (loaded && !failed);
     library.classList.remove("show-detail");
     if (onList) {
-      setWake(false);
       if (importing) {
         var ids = B.linkIds(location.hash);
         if (loading && ids.some(function (key) { return !findRecipe(key) && !basket.recipes[key]; })) {
@@ -366,7 +349,7 @@
     if (id && !findRecipe(id)) {
       if (loading) {
         pending = true; tell("Gerecht laden…"); status.hidden = true;
-        byId("recipe-detail").hidden = true; setWake(false); return;
+        byId("recipe-detail").hidden = true; return;
       }
       history.replaceState(null, "", home); tell("Gerecht niet gevonden."); id = "";
     }
@@ -375,7 +358,6 @@
       updateToggle();
       back.textContent = history.state && history.state.fromList ? "← Boodschappen" : "← Alle gerechten";
     } else {
-      setWake(false);
       select(findRecipe(state.selectedId) || state.recipes[0]);
     }
   }
@@ -449,10 +431,6 @@
       window.scrollTo(0, listScroll);
     }
   });
-  mobile.addEventListener("change", function () {
-    if (mobile.matches && !library.classList.contains("show-detail")) setWake(false);
-  });
-
   var cached, previous;
   try { cached = JSON.parse(get("gerechten.v1")); } catch (error) { cached = null; }
   if (valid(cached)) { previous = JSON.stringify(cached.recipes); display(cached); }

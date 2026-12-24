@@ -83,7 +83,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 .solid:hover { text-decoration: none; }
 .solid.on { background: var(--green-soft); color: var(--green); }
 #shopping > .actions { margin: 16px 0 0 -12px; }
-#wake[aria-pressed=true]::before { content: "✓ "; }
+a.action { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .recipe-detail .actions { margin-bottom: 24px; }
 
 #shopping { max-width: 640px; margin: 0 auto; }
