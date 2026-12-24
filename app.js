@@ -160,6 +160,7 @@
     var recipes = filteredRecipes();
     list.textContent = ""; empty.hidden = recipes.length !== 0;
     count.textContent = recipes.length + (recipes.length === 1 ? " gerecht" : " gerechten");
+    count.classList.toggle("all", recipes.length === state.recipes.length);
     recipes.forEach(function (recipe) {
       var button = el("button"); button.type = "button"; button.dataset.id = recipe.id;
       var placeholder = el("span", "recipe-placeholder", recipe.title.charAt(0).toLocaleUpperCase("nl"));
