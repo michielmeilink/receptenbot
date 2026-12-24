@@ -18,13 +18,13 @@ Publiceer het gewijzigde `Code.gs` handmatig opnieuw via de bestaande implementa
 
 ## Boodschappen
 
-Kies bij een gerecht **Zet op boodschappenlijst**. Open **Boodschappen** om per afdeling af te vinken, eigen producten toe te voegen of met **Bekijk** een product op jumbo.com te zoeken. Na een eerste online bezoek kan de lijst ook offline worden geopend.
+Kies bij een gerecht **Zet op lijst**. Open **Lijst** om per afdeling af te vinken, eigen producten toe te voegen of met **Bekijk** een product op jumbo.com te zoeken. Na een eerste online bezoek kan de lijst ook offline worden geopend.
 
 De lijst bewaart op dit apparaat een eigen momentopname van de ingrediënten. Wijzigingen of verwijderingen in Drive veranderen die lijst niet. Verwijder een gerecht en voeg het opnieuw toe om de ingrediënten bij te werken. De lijst staat los van Google Tasks van de bot.
 
-**Deel lijst** deelt open boodschappen als tekst. **Kopieer link voor ander apparaat** deelt alleen de gekozen recept-id’s (maximaal 50). De ontvanger voegt de beschikbare recepten toe aan de eigen lijst. Eigen producten en vinkjes gaan niet mee.
+**Deel** deelt open boodschappen als tekst. **Link voor ander apparaat** deelt alleen de gekozen recept-id’s (maximaal 50). De ontvanger voegt de beschikbare recepten toe aan de eigen lijst. Eigen producten en vinkjes gaan niet mee.
 
-Met **Lijst leegmaken** wis je de boodschappen. Wis de websitegegevens in je browser om ook de lokale recepten en offline bestanden te verwijderen.
+Met **Leegmaken** wis je de boodschappen. Wis de websitegegevens in je browser om ook de lokale recepten en offline bestanden te verwijderen.
 
 ## Tests
 

@@ -105,6 +105,8 @@
       placeholder.setAttribute("aria-hidden", "true");
       if (validPhoto(recipe.image)) {
         var thumbnail = el("img", "recipe-thumbnail");
+        thumbnail.sizes = "(max-width: 760px) 50vw, 64px";
+        thumbnail.srcset = recipe.image + "=w160 160w, " + recipe.image + "=w480 480w";
         thumbnail.src = recipe.image + "=w160"; thumbnail.alt = "";
         thumbnail.loading = "lazy"; thumbnail.referrerPolicy = "no-referrer";
         thumbnail.width = 64; thumbnail.height = 64;
@@ -181,7 +183,8 @@
 
   function updateToggle() {
     byId("toggle").textContent = basket.recipes[state.selectedId] ?
-      "Op je lijst — verwijderen" : "Zet op boodschappenlijst";
+      "✓ Op je lijst" : "Zet op lijst";
+    byId("toggle").classList.toggle("on", !!basket.recipes[state.selectedId]);
   }
 
   function renderItem(g, parent) {
@@ -197,10 +200,8 @@
       stored = save("boodschappen.v1", basket);
       updateCount();
     });
-    if (g.notes.length) description.appendChild(el("small", "", g.notes.join(" · ")));
-    if (Object.keys(basket.recipes).length > 1 && g.recipes.length) {
-      description.appendChild(el("small", "", g.recipes.join(", ")));
-    }
+    var notes = g.notes.map(B.shopNote).filter(Boolean);
+    if (notes.length) description.appendChild(el("small", "", notes.join(" · ")));
     label.appendChild(box); label.appendChild(description); row.appendChild(label);
     var link = el("a", "", "Bekijk");
     link.href = "https://www.jumbo.com/producten/?searchType=keyword&searchTerms=" + encodeURIComponent(g.search.replace(/[\ud800-\udfff]/g, ""));
@@ -219,9 +220,8 @@
   }
 
   function updateCount() {
-    byId("shopping-button").textContent = "Boodschappen (" + groups.filter(function (g) {
-      return !g.checked;
-    }).length + ")";
+    var open = groups.filter(function (g) { return !g.checked && !g.pantry; }).length;
+    byId("shopping-button").textContent = open ? "Lijst " + open : "Lijst";
   }
 
   function renderBasket() {
@@ -231,13 +231,14 @@
     var chosen = byId("chosen"), container = byId("groups");
     var expanded = container.querySelector("details[open]");
     chosen.textContent = ""; container.textContent = "";
+    if (Object.keys(basket.recipes).length) chosen.appendChild(el("h2", "", "Gerechten"));
     Object.keys(basket.recipes).forEach(function (id) {
       var name = basket.recipes[id].title, chip = el("span", "chip");
       chip.appendChild(button(name, function () { openRecipe(id); }));
       chip.appendChild(button("×", function () { change({removeRecipe:id}); }, "Verwijder " + name));
       chosen.appendChild(chip);
     });
-    if (!groups.length) container.appendChild(el("p", "", "Je boodschappenlijst is leeg."));
+    if (!groups.length) container.appendChild(el("p", "hint", "Nog leeg. Open een gerecht en tik op ‘Zet op lijst’."));
     B.sections.concat(["Heb je dit nog in huis?"]).forEach(function (section, i) {
       var pantry = i === B.sections.length;
       var items = groups.filter(function (g) { return pantry ? g.pantry : !g.pantry && g.section === section; });
@@ -371,6 +372,7 @@
     }
     if (id) {
       select(findRecipe(id)); library.classList.add("show-detail");
+      updateToggle();
       back.textContent = history.state && history.state.fromList ? "← Boodschappen" : "← Alle gerechten";
     } else {
       setWake(false);

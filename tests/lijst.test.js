@@ -143,3 +143,12 @@ test("Losse extra blijft zichtbaar naast een gemeten hoeveelheid", () => {
   assert.strictEqual(B.parse("bloemkool").section, "Groente & fruit");
   assert.strictEqual(B.parse("pindakaas").section, "Blik, saus & bouillon");
 });
+
+test("Snij-instructies blijven uit de winkellijst, nuttige notities niet", () => {
+  const B = require("../lijst.js"), assert = require("node:assert");
+  for (const note of ["gesnipperd", "in blokjes", "naar smaak", "maximaal", "fijngehakt, voor garnering"]) assert.ok(!B.shopNote(note), note);
+  for (const note of ["of pancetta", "400 g", "à 125 g", "bevroren, met huid"]) assert.ok(B.shopNote(note), note);
+  assert.strictEqual(B.shopNote("versgeraspt, of Pecorino"), "of Pecorino");
+  assert.strictEqual(B.shopNote("400g, uitgelekt en afgespoeld"), "400g");
+  assert.strictEqual(B.shareText(B.merge([{line:"1 blaadje laurier"}, {line:"1 laurierblad"}, {line:"2 rode uien (gesnipperd)"}])), "2 laurier\n2 rode uien");
+});

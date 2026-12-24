@@ -111,6 +111,7 @@
     }
     var product = rest.replace(/^komkommer komkommer$/i, "komkommer");
     var key = productKey(product);
+    if (unit === "blaadje" && key === "laurier") unit = "";
     return { raw: raw, amount: amount, unit: unit, product: product, note: [vague.join(" ")].concat(notes).filter(Boolean).join(", "),
       key: key, section: section(key), pantry: pantry(key), search: product.split(/ of /i)[0] };
   }
@@ -164,12 +165,21 @@
     return (group.quantity ? group.quantity + " " : "") + group.product;
   }
 
+  // Snij-instructies horen bij het koken, niet in de winkel. Ze blijven in het recept staan.
+  function shopNote(note) {
+    return note.split(/,\s+/).filter(function (part) {
+      if (/vervang|anders|optione|weggelaten|kant-en-klaar|handje|handvol|^of (?!naar smaak)|^\(?\d+(-\d+)? ?g\b/i.test(part)) return true;
+      return !/^(wat|beetje|flinke|hele|(evt\. )?snufje|klein klontje|maximaal)$|gesnipperd|gehakt$|gesneden|geperst|geplet|geraspt|gerist|gekneusd|verkruimeld|gehalveerd|geschild|afgeborsteld|uitgelekt|blokjes|partjes|plakjes|stukken|dobbelsteentjes|versgemalen|^rasp$|^sap van$|naar smaak|garnering|topping|om in te bakken|^\(?voor /i.test(part);
+    }).join(", ");
+  }
+
   function shareText(groups) {
     var lines = [], home = [];
     groups.forEach(function (g) {
       if (g.checked) return;
+      var notes = g.notes.map(shopNote).filter(Boolean);
       if (g.pantry) home.push(g.product);
-      else lines.push(label(g) + (g.notes.length ? " (" + g.notes.join(", ") + ")" : ""));
+      else lines.push(label(g) + (notes.length ? " (" + notes.join(", ") + ")" : ""));
     });
     if (home.length) lines.push("Check thuis: " + home.join(", "));
     return lines.join("\n");
@@ -240,7 +250,7 @@
   }
 
   var api = {sections:sections, ingredientLines:ingredientLines, cleanLine:cleanLine, parse:parse,
-    merge:merge, format:format, label:label, shareText:shareText, matches:matches, rank:rank,
+    merge:merge, format:format, label:label, shareText:shareText, shopNote:shopNote, matches:matches, rank:rank,
     empty:empty, entries:entries, change:change, read:read, linkIds:linkIds};
   if (typeof window !== "undefined") window.Boodschappen = api;
   if (typeof module !== "undefined") module.exports = api;

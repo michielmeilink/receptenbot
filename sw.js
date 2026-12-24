@@ -1,6 +1,6 @@
-var CACHE = "gerechten-20261224";
-var FILES = ["/", "/styles.css?v=2", "/app.css?v=20261224", "/config.js?v=2",
-  "/lijst.js?v=20261224", "/app.js?v=20261224"];
+var CACHE = "gerechten-20261224-2";
+var FILES = ["/", "/styles.css?v=2", "/app.css?v=20261224-2", "/config.js?v=2",
+  "/lijst.js?v=20261224-2", "/app.js?v=20261224-2"];
 
 self.addEventListener("install", function (event) {
   event.waitUntil(caches.open(CACHE).then(function (cache) {

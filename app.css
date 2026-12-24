@@ -65,35 +65,73 @@ h1[tabindex="-1"]:focus { outline: none; }
 
 [hidden] { display: none !important; }
 h1[tabindex="-1"]:focus { outline: none; }
-.actions, .chip, #extra-form, .grocery, .grocery label { display: flex; align-items: center; gap: 8px; }
-.actions { flex-wrap: wrap; margin-bottom: 20px; }
-.action, #extra {
-  min-height: 44px; padding: 8px 12px; border-radius: 9px; border: 1px solid var(--line);
-  font: inherit; background: white; color: var(--green); overflow-wrap: anywhere;
-}
-.action { min-width: 44px; font-weight: 600; cursor: pointer; }
-.action:disabled { opacity: .6; cursor: default; }
-.action:hover, .chip, .chip .action { background: var(--green-soft); }
-#shopping-button, #extra-form button, #wake[aria-pressed=true] { background: var(--green); color: white; }
-#shopping { max-width: 780px; margin: auto; padding: clamp(14px, 4vw, 36px); border-radius: 16px; background: white; }
-#shopping h1 { font-family: inherit; line-height: 1.2; font-size: clamp(26px, 5vw, 38px); margin: 20px 0; }
-#shopping h2, #shopping summary { font: inherit; font-size: 19px; font-weight: 700; margin: 20px 0 6px; }
+
+/* Eén vaste, smalle kop: merk, zoeken, lijst. */
+.library-header { position: sticky; top: 0; z-index: 5; gap: 14px; padding: 10px 0; padding-top: max(10px, env(safe-area-inset-top)); background: #f5f5f2; }
+.library-header .search-field { flex: 1; max-width: 430px; }
+.library-main { padding-top: 10px; }
+.recipe-count { display: block; margin: 0 0 10px; }
+.library-footer { flex-wrap: wrap; gap: 8px 18px; }
+
+.actions, .chip, #extra-form, .grocery, .grocery label, .shopping-head { display: flex; align-items: center; gap: 8px; }
+.actions { flex-wrap: wrap; }
+.action { min-height: 44px; min-width: 44px; padding: 8px 12px; border: 0; background: none; color: var(--green); font: inherit; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; touch-action: manipulation; }
+.action:hover { text-decoration: underline; text-underline-offset: 4px; }
+.action:disabled { opacity: .5; cursor: default; }
+.action:focus-visible, .grocery a:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+.solid { padding: 8px 18px; border-radius: 999px; background: var(--green); color: #fff; white-space: nowrap; }
+.solid:hover { text-decoration: none; }
+.solid.on { background: var(--green-soft); color: var(--green); }
+#shopping > .actions { margin: 16px 0 0 -12px; }
+#wake[aria-pressed=true]::before { content: "✓ "; }
+.recipe-detail .actions { margin-bottom: 24px; }
+
+#shopping { max-width: 640px; margin: 0 auto; }
+#shopping h1 { flex: 1; margin: 0; font-family: inherit; font-size: 26px; font-weight: 720; line-height: 1.2; }
+#shopping h2, #shopping summary { margin: 20px 0 2px; font: inherit; font-size: 14px; font-weight: 600; letter-spacing: 0; color: var(--muted); }
 #shopping summary { line-height: 44px; cursor: pointer; }
-#extra-form, #groups { margin-bottom: 24px; }
-#extra { flex: 1; min-width: 0; color: var(--ink); }
-.chip { border-radius: 9px; gap: 0; max-width: 100%; }
-.chip .action { border: none; text-align: left; }
+#shopping-back { margin-left: -12px; font-size: 22px; }
+#extra-form { border-bottom: 1px solid var(--line); }
+#extra-form:focus-within { border-color: var(--green); }
+#extra { flex: 1; min-width: 0; min-height: 48px; padding: 0; border: 0; border-radius: 0; outline: none; background: none; color: var(--ink); font: inherit; }
+#extra-form .action { font-size: 24px; }
+#chosen { margin-top: 28px; }
+.chip { justify-content: space-between; border-bottom: 1px solid var(--line); }
+.chip .action { padding-left: 0; text-align: left; color: var(--ink); font-weight: 500; }
+.chip .action:last-child { padding: 8px; text-align: center; color: var(--muted); }
 .rows, .remove { display: flex; flex-direction: column; }
-.grocery { border-top: 1px solid var(--line); overflow-wrap: anywhere; }
-.grocery label { flex: 1; cursor: pointer; min-height: 52px; padding: 8px 0; }
-.grocery input { flex: none; width: 22px; height: 22px; accent-color: var(--green); }
-.grocery small { display: block; color: var(--muted); }
-.grocery a { line-height: 44px; min-width: 44px; color: var(--green); }
+.grocery { border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.grocery label { flex: 1; gap: 14px; min-height: 54px; padding: 6px 0; font-size: 18px; line-height: 1.3; cursor: pointer; touch-action: manipulation; }
+.grocery input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--green); }
+.grocery small { display: block; color: var(--muted); font-size: 14px; }
+.grocery a { padding: 0 4px; line-height: 48px; min-width: 44px; color: var(--muted); font-size: 14px; text-decoration: none; }
 .done { order: 1; }
 .done label { color: var(--muted); text-decoration: line-through; }
+.done a { visibility: hidden; }
+.hint { color: var(--muted); }
 #message { color: var(--green); }
+
 @media (max-width: 760px) {
-  .library-toolbar { display: grid; grid-template-columns: 1fr auto; align-items: center; }
-  .search-field { grid-column: 1 / -1; }
-  #shopping-button { grid-column: 2; }
+  .library-body { background: #fff; }
+  .library-header { flex-wrap: nowrap; gap: 10px; background: #fff; }
+  .library-header .brand span:last-child { display: none; }
+  .search-field input { height: 44px; border: 0; border-radius: 999px; background: #f2f2ee; }
+  /* Beeld voorop: twee kolommen foto's, titel eronder. */
+  .library-shell { border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+  .recipe-list { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 10px; padding: 0; }
+  .recipe-list li + li { margin: 0; border: 0; }
+  .recipe-list button, .recipe-list button[aria-current="true"] { flex-direction: column; align-items: stretch; gap: 8px; height: 100%; padding: 0; background: none; color: var(--ink); touch-action: manipulation; }
+  .recipe-thumbnail, .recipe-placeholder { width: 100%; height: auto; aspect-ratio: 1; flex: none; border-radius: 12px; }
+  .recipe-placeholder { font-size: 44px; }
+  .recipe-name { flex: none; font-size: 15px; line-height: 1.3; }
+  .recipe-chevron { display: none; }
+  .recipe-count:has(+ .show-detail) { display: none; }
+  .library-shell.show-detail .recipe-detail { display: flex; flex-direction: column; padding: 0; }
+  .back-button { align-self: flex-start; margin: 0; }
+  .recipe-detail h1 { margin-bottom: 14px; }
+  .recipe-photo { width: 100%; max-height: 300px; object-fit: cover; }
+  .document-content { font-size: 17px; }
+  /* Hoofdknop altijd onder de duim. */
+  .recipe-detail .actions { position: sticky; bottom: 0; order: 1; flex-wrap: nowrap; margin: 16px 0 0; padding: 10px 0; padding-bottom: max(10px, env(safe-area-inset-bottom)); background: #fff; }
+  .recipe-detail .solid { flex: 1; min-height: 50px; }
 }
