@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Mijn gerechten</title>
   <meta name="description" content="Een eenvoudige, actuele verzameling recepten uit Google Drive.">
   <meta property="og:title" content="Mijn gerechten">
@@ -10,11 +10,16 @@
   <meta property="og:url" content="https://recepten.michielmeilink.com/">
   <meta property="og:type" content="website">
   <link rel="canonical" href="https://recepten.michielmeilink.com/">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-title" content="Gerechten">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/icon-180.png">
   <link rel="stylesheet" href="/styles.css?v=2">
-  <link rel="stylesheet" href="/app.css?v=20261224-3">
+  <link rel="stylesheet" href="/app.css?v=20261224-4">
   <script src="/config.js?v=2"></script>
-  <script src="/lijst.js?v=20261224-3" defer></script>
-  <script src="/app.js?v=20261224-3" defer></script>
+  <script src="/lijst.js?v=20261224-4" defer></script>
+  <script src="/app.js?v=20261224-4" defer></script>
 </head>
 <body class="library-body">
   <header class="site-header library-header">
@@ -51,6 +56,7 @@
 
     <p id="status" class="library-status" role="status">Gerechten laden…</p>
 
+    <div id="filters" class="filters" role="group" aria-label="Filter gerechten" hidden></div>
     <p id="recipe-count" class="recipe-count" aria-live="polite"></p>
     <section id="library" class="library-shell" hidden>
       <aside class="recipe-index" aria-label="Gerechten">
@@ -65,6 +71,8 @@
           <button class="action solid" id="toggle">Zet op lijst</button>
           <a class="action" id="whatsapp" target="_blank" rel="noopener noreferrer" aria-label="Deel dit gerecht via WhatsApp">WhatsApp</a>
         </div>
+        <div id="scale" class="filters" role="group" aria-label="Hoeveelheden aanpassen"></div>
+        <p id="scale-note" class="hint" hidden>Alleen de ingrediënten zijn aangepast, niet de hoeveelheden in de bereiding.</p>
         <div id="recipe-content" class="document-content"></div>
         <p id="recipe-updated" class="document-updated"></p>
       </article>

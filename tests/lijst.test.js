@@ -152,3 +152,40 @@ test("Snij-instructies blijven uit de winkellijst, nuttige notities niet", () =>
   assert.strictEqual(B.shopNote("400g, uitgelekt en afgespoeld"), "400g");
   assert.strictEqual(B.shareText(B.merge([{line:"1 blaadje laurier"}, {line:"1 laurierblad"}, {line:"2 rode uien (gesnipperd)"}])), "2 laurier\n2 rode uien");
 });
+
+test("Omrekenen, ook samen met andere recepten en via een deellink", () => {
+  const B = require("../lijst.js"), assert = require("node:assert");
+  const cases = [["250 g spaghetti", 2, "500 g spaghetti"], ["1,5 kg kip", 0.5, "0,75 kg kip"], ["½-1 plak ontbijtkoek", 2, "1-2 plakken ontbijtkoek"],
+    ["2 blikjes mais", 0.5, "1 blik mais"], ["1mozzarella", 3, "3 mozzarella"], ["1 blik (400g) bonen", 2, "2 blikken (400g) bonen"],
+    ["naar smaak zout", 2, "naar smaak zout"], ["Rasp van 0,5 Citroen", 2, "Rasp van 1 Citroen"], ["1 ui", 0.5, "½ ui"]];
+  for (const [line, factor, expected] of cases) assert.strictEqual(B.scaleLine(line, factor).replace("0,75", "0,75").replace("¾", "0,75"), expected);
+  let state = B.change(B.empty(), {add:[{id:"a", title:"A", lines:["250 ml melk"], factor:2}, {id:"b", title:"B", lines:["100 ml melk"]}]});
+  assert.strictEqual(B.merge(B.entries(state))[0].quantity, "600 ml");
+  state.checked.melk = true;
+  state = B.change(state, {scale:{id:"a", factor:1}});
+  assert.ok(state.checked.melk);
+  state = B.change(state, {scale:{id:"a", factor:3}});
+  assert.ok(!state.checked.melk);
+  assert.strictEqual(B.change(state, {scale:{id:"a", factor:99}}).recipes.a.factor, 3);
+  assert.strictEqual(B.read(JSON.stringify({recipes:{x:{title:"X", lines:["1 ui"]}}, checked:{}, extras:[]})).recipes.x.factor, 1);
+  assert.deepStrictEqual(B.linkItems("#lijst=a~2,b,c~7,a"), [{id:"a", factor:2}, {id:"b", factor:1}, {id:"c", factor:1}]);
+});
+
+test("Filters letten op producten, niet op bouillon of kruiden", () => {
+  const B = require("../lijst.js"), assert = require("node:assert");
+  const tags = lines => B.tags({title:"Test", text:"Ingrediënten:\n- " + lines.join("\n- ") + "\n\nBereiding:\n1. Klaar."});
+  assert.deepStrictEqual(tags(["1 runderbouillonblokje of -pasta", "200 ml kippenbouillon", "kipkruiden"]), []);
+  assert.deepStrictEqual(tags(["500 g rundergehakt", "300 g penne"]), ["Rund", "Gehakt", "Pasta"]);
+});
+
+test("Exact rekenen met breuken en gemengde getallen", () => {
+  const B = require("../lijst.js"), assert = require("node:assert");
+  const half = line => B.merge([{line, factor:0.5}])[0].quantity;
+  assert.strictEqual(half("¼ liter melk"), "125 ml");
+  assert.strictEqual(half("0,005 kg gist"), "2,5 g");
+  assert.strictEqual(B.scaleLine("1½ kg aardappelen", 2), "3 kg aardappelen");
+  assert.strictEqual(B.scaleLine("1 1/2 kg aardappelen", 2), "3 kg aardappelen");
+  assert.strictEqual(B.merge([{line:"1½ kg aardappelen"}])[0].quantity, "1,5 kg");
+  const tags = line => B.tags({title:"", text:"Ingrediënten:\n- " + line});
+  assert.deepStrictEqual(tags("2 el rode currypasta"), []); assert.deepStrictEqual(tags("peterselie fijngehakt"), []);
+});

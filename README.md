@@ -22,9 +22,13 @@ Kies bij een gerecht **Zet op lijst**. Open **Lijst** om per afdeling af te vink
 
 De lijst bewaart op dit apparaat een eigen momentopname van de ingrediënten. Wijzigingen of verwijderingen in Drive veranderen die lijst niet. Verwijder een gerecht en voeg het opnieuw toe om de ingrediënten bij te werken. De lijst staat los van Google Tasks van de bot.
 
-Bij een gerecht opent **WhatsApp** een bericht met de naam en de link. **Deel** deelt open boodschappen als tekst. **Link voor ander apparaat** deelt alleen de gekozen recept-id’s (maximaal 50). De ontvanger voegt de beschikbare recepten toe aan de eigen lijst. Eigen producten en vinkjes gaan niet mee.
+Bij een gerecht opent **WhatsApp** een bericht met de naam en de link. **Deel** deelt open boodschappen als tekst. **Link voor ander apparaat** deelt de gekozen recept-id’s met hun vermenigvuldiging (maximaal 50 recepten). De ontvanger voegt de beschikbare recepten toe aan de eigen lijst. Eigen producten en vinkjes gaan niet mee.
 
 Met **Leegmaken** wis je de boodschappen. Wis de websitegegevens in je browser om ook de lokale recepten en offline bestanden te verwijderen.
+
+## Hoeveelheden, filters en beginscherm
+
+Met **½×**, **1×**, **2×** en **3×** reken je de ingrediënten om, ook op de boodschappenlijst. Hoeveelheden in de bereiding blijven zoals ze zijn. De filters (kip, rund, …) worden uit de recepttekst afgeleid in `tags` in `lijst.js`; een filter verschijnt bij minstens twee gerechten. Via het deelmenu van je browser zet je de site als app op je beginscherm (`manifest.webmanifest` en `icons/`).
 
 ## Tests
 

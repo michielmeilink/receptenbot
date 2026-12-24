@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var state = { recipes: [], selectedId: "", query: "" };
+  var state = { recipes: [], selectedId: "", query: "", filter: "" };
   var list = document.getElementById("recipe-list");
   var library = document.getElementById("library");
   var status = document.getElementById("status");
@@ -28,20 +28,78 @@
   }
 
   function filteredRecipes() {
-    if (!state.query.trim()) return state.recipes;
-    return state.recipes.filter(function (recipe) {
+    var recipes = state.filter ? state.recipes.filter(function (recipe) {
+      return B.tags(recipe).indexOf(state.filter) >= 0;
+    }) : state.recipes;
+    if (!state.query.trim()) return recipes;
+    return recipes.filter(function (recipe) {
       return B.matches(recipe, state.query);
     }).sort(function (a, b) { return B.rank(b, state.query) - B.rank(a, state.query); });
   }
 
-  function appendList(lines, ordered) {
+  function appendList(lines, ordered, ingredients) {
     if (!lines.length) return;
     var node = el(ordered ? "ol" : "ul");
-    lines.forEach(function (line) { node.appendChild(el("li", "", line)); });
+    lines.forEach(function (line) {
+      var item = el("li", "", line);
+      if (ingredients) scalable.push({node:item, line:line});
+      node.appendChild(item);
+    });
     content.appendChild(node);
   }
 
+  // Hoeveelheden per gerecht: op de lijst bewaard, anders alleen zolang de pagina open is.
+  var chosenFactors = Object.create(null), scalable = [];
+  var scale = byId("scale"), scaleNote = byId("scale-note");
+  function factorOf(id) { return basket.recipes[id] ? basket.recipes[id].factor || 1 : chosenFactors[id] || 1; }
+
+  function updateScale() {
+    var factor = factorOf(state.selectedId);
+    scalable.forEach(function (item) { item.node.textContent = B.scaleLine(item.line, factor); });
+    Array.prototype.forEach.call(scale.children, function (node) {
+      node.setAttribute("aria-pressed", String(Number(node.dataset.factor) === factor));
+    });
+    scale.hidden = !scalable.length;
+    scaleNote.hidden = !scalable.length || factor === 1;
+  }
+
+  B.factors.forEach(function (factor) {
+    var node = el("button", "", (factor === 0.5 ? "½" : factor) + "×");
+    node.type = "button"; node.dataset.factor = factor;
+    node.setAttribute("aria-label", "Hoeveelheden " + (factor === 0.5 ? "gehalveerd" : "keer " + factor));
+    node.addEventListener("click", function () {
+      latest();
+      var id = state.selectedId;
+      chosenFactors[id] = factor;
+      if (basket.recipes[id]) change({scale:{id:id, factor:factor}});
+      updateScale();
+    });
+    scale.appendChild(node);
+  });
+
+  function renderFilters() {
+    var bar = byId("filters"), names = B.filters.filter(function (name) {
+      return state.recipes.filter(function (recipe) { return B.tags(recipe).indexOf(name) >= 0; }).length > 1;
+    });
+    if (names.indexOf(state.filter) < 0) state.filter = "";
+    bar.textContent = "";
+    names.forEach(function (name) {
+      var node = el("button", "", name); node.type = "button";
+      node.setAttribute("aria-pressed", String(name === state.filter));
+      node.addEventListener("click", function () {
+        state.filter = state.filter === name ? "" : name;
+        Array.prototype.forEach.call(bar.children, function (other) {
+          other.setAttribute("aria-pressed", String(other.textContent === state.filter));
+        });
+        renderList();
+      });
+      bar.appendChild(node);
+    });
+  }
+
   function renderDocument(recipe) {
+    var ingredients = false;
+    scalable = [];
     title.textContent = recipe.title;
     content.textContent = "";
     if (validPhoto(recipe.image)) {
@@ -55,13 +113,16 @@
     if (lines.length && lines[0].trim().toLocaleLowerCase("nl") === recipe.title.trim().toLocaleLowerCase("nl")) lines.shift();
     var bullets = [];
     var numbers = [];
-    function flush() { appendList(bullets, false); appendList(numbers, true); bullets = []; numbers = []; }
+    function flush() { appendList(bullets, false, ingredients); appendList(numbers, true); bullets = []; numbers = []; }
 
     lines.forEach(function (rawLine) {
       var line = rawLine.trim();
       if (!line) { flush(); return; }
       if (/^(Ingrediënten|Bereiding|Opmerkingen):$/i.test(line)) {
-        flush(); content.appendChild(el("h2", "", line.replace(/:$/, ""))); return;
+        flush(); ingredients = /^ingr/i.test(line);
+        content.appendChild(el("h2", "", line.replace(/:$/, "")));
+        if (ingredients) { content.appendChild(scale); content.appendChild(scaleNote); }
+        return;
       }
       if (/^-\s+/.test(line)) { if (numbers.length) flush(); bullets.push(B.cleanLine(line.slice(1))); return; }
       if (/^\d+[.)]\s+/.test(line)) { if (bullets.length) flush(); numbers.push(line.replace(/^\d+[.)]\s+/, "")); return; }
@@ -227,13 +288,13 @@
   function renderBasket() {
     groups = B.merge(B.entries(basket));
     groups.forEach(function (g) { g.checked = !!basket.checked[g.key]; });
-    updateCount(); updateToggle();
+    updateCount(); updateToggle(); updateScale();
     var chosen = byId("chosen"), container = byId("groups");
     var expanded = container.querySelector("details[open]");
     chosen.textContent = ""; container.textContent = "";
     if (Object.keys(basket.recipes).length) chosen.appendChild(el("h2", "", "Gerechten"));
     Object.keys(basket.recipes).forEach(function (id) {
-      var name = basket.recipes[id].title, chip = el("span", "chip");
+      var factor = factorOf(id), name = basket.recipes[id].title + (factor === 1 ? "" : " (" + (factor === 0.5 ? "½" : factor) + "×)"), chip = el("span", "chip");
       chip.appendChild(button(name, function () { openRecipe(id); }));
       chip.appendChild(button("×", function () { change({removeRecipe:id}); }, "Verwijder " + name));
       chosen.appendChild(chip);
@@ -267,7 +328,7 @@
   byId("copy").onclick = function () {
     var ids = Object.keys(basket.recipes);
     if (ids.length > 50) { tell("Een link kan maximaal 50 recepten bevatten."); return; }
-    copy(location.origin + location.pathname + "#lijst=" + ids.join(","));
+    copy(location.origin + location.pathname + "#lijst=" + ids.map(function (id) { return factorOf(id) === 1 ? id : id + "~" + factorOf(id); }).join(","));
   };
   byId("clear").onclick = function () {
     if (window.confirm("Wil je de hele boodschappenlijst leegmaken?")) { basket = B.empty(); persist(); tell(""); }
@@ -281,23 +342,27 @@
     input.value = ""; input.focus(); tell("");
   };
 
-  function addRecipes(ids) {
+  function addRecipes(items) {
     var skipped = [], add = [];
-    ids.forEach(function (id) {
+    items.forEach(function (item) {
+      var id = item.id;
       if (basket.recipes[id]) return;
       var recipe = findRecipe(id);
       if (!recipe) { skipped.push("Onbekend gerecht overgeslagen."); return; }
       var lines = B.ingredientLines(recipe.text);
       if (!lines.length) { skipped.push(recipe.title + " heeft geen ingrediëntregels en is overgeslagen."); return; }
-      add.push({id:id, title:recipe.title, lines:lines});
+      add.push({id:id, title:recipe.title, lines:lines, factor:item.factor});
     });
     if (add.length) change({add:add});
     tell(skipped.join(" "));
   }
   byId("toggle").onclick = function () {
     tell("");
-    if (basket.recipes[state.selectedId]) change({removeRecipe:state.selectedId});
-    else addRecipes([state.selectedId]);
+    if (basket.recipes[state.selectedId]) {
+      chosenFactors[state.selectedId] = factorOf(state.selectedId);
+      change({removeRecipe:state.selectedId});
+    }
+    else addRecipes([{id:state.selectedId, factor:factorOf(state.selectedId)}]);
   };
   window.addEventListener("storage", function (event) {
     if (stored && (event.key === "boodschappen.v1" || event.key === null)) {
@@ -311,7 +376,7 @@
     if (!recipe) title.textContent = content.textContent = updated.textContent = "";
     rendered = recipe || null;
     byId("recipe-detail").hidden = !recipe;
-    markSelected(); updateToggle();
+    markSelected(); updateToggle(); updateScale();
     // Altijd de link van de echte site, ook als je lokaal test.
     if (recipe) byId("whatsapp").href = "https://wa.me/?text=" + encodeURIComponent(
       (recipe.title + "\n" + document.querySelector("link[rel=canonical]").href + "#" + encodeURIComponent(recipe.id)).replace(/[\ud800-\udbff](?![\udc00-\udfff])|(^|[^\ud800-\udbff])[\udc00-\udfff]/g, "$1"));
@@ -331,7 +396,8 @@
     var id = hashId(), importing = location.hash.indexOf("#lijst=") === 0;
     var onList = id === "boodschappen" || importing;
     shopping.hidden = !onList;
-    count.hidden = onList;
+    count.hidden = onList || !loaded;
+    byId("filters").hidden = onList || !loaded;
     library.hidden = onList || !loaded;
     status.hidden = onList || (loaded && !failed);
     library.classList.remove("show-detail");
@@ -341,7 +407,7 @@
         if (loading && ids.some(function (key) { return !findRecipe(key) && !basket.recipes[key]; })) {
           pending = true; tell("Gerechten laden…"); return;
         }
-        addRecipes(ids);
+        addRecipes(B.linkItems(location.hash));
         history.replaceState({list:true}, "", "#boodschappen");
       }
       return;
@@ -375,12 +441,19 @@
     var focus = document.activeElement, y = window.scrollY;
     var focusedSource = content.contains(focus) && focus.tagName === "A";
     var focusedId = list.contains(focus) && focus.dataset.id;
-    renderList();
+    var control = scale.contains(focus) || byId("filters").contains(focus) ? focus.getAttribute("aria-label") || focus.textContent : "";
+    renderFilters(); renderList();
     select(findRecipe(state.selectedId) || state.recipes[0]);
-    if (shopping.hidden) { status.hidden = true; library.hidden = false; }
+    if (shopping.hidden) { status.hidden = true; library.hidden = count.hidden = byId("filters").hidden = false; }
     if (focusedId) {
       Array.prototype.some.call(list.querySelectorAll("button"), function (node) {
         if (node.dataset.id !== focusedId) return false;
+        node.focus({preventScroll:true}); return true;
+      });
+    }
+    if (control) {
+      Array.prototype.some.call(document.querySelectorAll("#filters button, #scale button"), function (node) {
+        if ((node.getAttribute("aria-label") || node.textContent) !== control) return false;
         node.focus({preventScroll:true}); return true;
       });
     }
