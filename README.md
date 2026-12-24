@@ -12,7 +12,23 @@ Openbare receptenbibliotheek die de Google Docs-documenten uit de Drive-map `Ger
 6. Geef toestemming en kopieer de URL die eindigt op `/exec`.
 7. Plak die URL in [`config.js`](config.js) bij `window.RECEPTEN_API_URL`.
 
-De map wordt bij elke paginalaad live gelezen. Nieuwe documenten verschijnen automatisch; verwijderde documenten verdwijnen automatisch.
+De website toont eerst de laatste lokale kopie en leest op de achtergrond de map opnieuw. Nieuwe en verwijderde documenten zijn na een geslaagde verversing verwerkt. Offline blijft de laatste kopie zichtbaar.
+
+Publiceer het gewijzigde `Code.gs` handmatig opnieuw via de bestaande implementatie (zie hieronder). De map wordt bij elk verzoek gecontroleerd. De tekst van ongewijzigde documenten kan zes uur in de Apps Script-cache blijven staan.
+
+## Boodschappen
+
+Kies bij een gerecht **Zet op boodschappenlijst**. Open **Boodschappen** om per afdeling af te vinken, eigen producten toe te voegen of met **Bekijk** een product op jumbo.com te zoeken. Na een eerste online bezoek kan de lijst ook offline worden geopend.
+
+De lijst bewaart op dit apparaat een eigen momentopname van de ingrediënten. Wijzigingen of verwijderingen in Drive veranderen die lijst niet. Verwijder een gerecht en voeg het opnieuw toe om de ingrediënten bij te werken. De lijst staat los van Google Tasks van de bot.
+
+**Deel lijst** deelt open boodschappen als tekst. **Kopieer link voor ander apparaat** deelt alleen de gekozen recept-id’s (maximaal 50). De ontvanger voegt de beschikbare recepten toe aan de eigen lijst. Eigen producten en vinkjes gaan niet mee.
+
+Met **Lijst leegmaken** wis je de boodschappen. Wis de websitegegevens in je browser om ook de lokale recepten en offline bestanden te verwijderen.
+
+## Tests
+
+Voer `node --test` uit in de hoofdmap. De tests gebruiken alleen Node.js en de lokale receptfixture. Werk bij wijzigingen aan de bestanden voor offline gebruik de versies in `index.html` en de cachenaam en bestandslijst in `sw.js` bij.
 
 ## Foto's en HTTPS
 

@@ -11,7 +11,14 @@
   var content = document.getElementById("recipe-content");
   var updated = document.getElementById("recipe-updated");
   var back = document.getElementById("back-button");
-  var listScroll = 0;
+  var B = window.Boodschappen;
+  function byId(id) { return document.getElementById(id); }
+  var shopping = byId("shopping"), message = byId("message");
+  var home = location.pathname + location.search;
+  var failed = false, loading = true, loaded = false, pending = false;
+  var mobile = window.matchMedia("(max-width: 760px)");
+  var rendered = null, groups = [], listScroll = 0;
+  var basket = B.read(get("boodschappen.v1"));
 
   function el(tag, className, text) {
     var node = document.createElement(tag);
@@ -21,11 +28,10 @@
   }
 
   function filteredRecipes() {
-    var needle = state.query.trim().toLocaleLowerCase("nl");
-    if (!needle) return state.recipes;
+    if (!state.query.trim()) return state.recipes;
     return state.recipes.filter(function (recipe) {
-      return (recipe.title + "\n" + recipe.text).toLocaleLowerCase("nl").indexOf(needle) !== -1;
-    });
+      return B.matches(recipe, state.query);
+    }).sort(function (a, b) { return B.rank(b, state.query) - B.rank(a, state.query); });
   }
 
   function appendList(lines, ordered) {
@@ -40,7 +46,7 @@
     content.textContent = "";
     if (validPhoto(recipe.image)) {
       var photo = el("img", "recipe-photo");
-      photo.src = recipe.image; photo.alt = "Eindresultaat van " + recipe.title;
+      photo.src = recipe.image + "=w1200"; photo.alt = "Eindresultaat van " + recipe.title;
       photo.referrerPolicy = "no-referrer";
       photo.addEventListener("error", function () { photo.remove(); });
       content.appendChild(photo);
@@ -57,7 +63,7 @@
       if (/^(Ingrediënten|Bereiding|Opmerkingen):$/i.test(line)) {
         flush(); content.appendChild(el("h2", "", line.replace(/:$/, ""))); return;
       }
-      if (/^-\s+/.test(line)) { if (numbers.length) flush(); bullets.push(line.replace(/^-\s+/, "")); return; }
+      if (/^-\s+/.test(line)) { if (numbers.length) flush(); bullets.push(B.cleanLine(line.slice(1))); return; }
       if (/^\d+[.)]\s+/.test(line)) { if (bullets.length) flush(); numbers.push(line.replace(/^\d+[.)]\s+/, "")); return; }
       flush();
       if (/^Bron:\s*/i.test(line)) {
@@ -89,41 +95,6 @@
     });
   }
 
-  // Toont een gerecht zonder de browsergeschiedenis aan te passen.
-  function selectRecipe(id, showDetail) {
-    var recipe = findRecipe(id);
-    if (!recipe) return;
-    if (state.selectedId !== id) { state.selectedId = id; renderDocument(recipe); markSelected(); }
-    library.classList.toggle("show-detail", showDetail);
-  }
-
-  // Opent een gerecht na een klik. Vanaf de homepage komt er één stap in de
-  // geschiedenis bij, zodat 'terug' in de browser naar de homepage gaat. Wisselen
-  // tussen gerechten vervangt die stap, zodat 'terug' nooit een rij gerechten afloopt.
-  function openRecipe(id) {
-    if (!findRecipe(id)) return;
-    var url = "#" + encodeURIComponent(id);
-    if (history.state && history.state.recipe) history.replaceState({ recipe: true }, "", url);
-    else { listScroll = window.scrollY; history.pushState({ recipe: true }, "", url); }
-    selectRecipe(id, true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    title.focus({ preventScroll: true });
-  }
-
-  function showHome() {
-    library.classList.remove("show-detail");
-    var selected = list.querySelector('[aria-current="true"]');
-    if (selected) selected.focus({ preventScroll: true });
-    window.scrollTo({ top: listScroll, behavior: "instant" });
-  }
-
-  // Volgt de adresbalk bij terug/vooruit in de browser.
-  function applyLocation() {
-    var id = hashId();
-    if (findRecipe(id)) { selectRecipe(id, true); window.scrollTo({ top: 0, behavior: "instant" }); }
-    else showHome();
-  }
-
   function renderList() {
     var recipes = filteredRecipes();
     list.textContent = ""; empty.hidden = recipes.length !== 0;
@@ -152,24 +123,6 @@
     return typeof url === "string" && /^https:\/\/lh3\.googleusercontent\.com\/d\/[A-Za-z0-9_-]+$/.test(url);
   }
 
-  function showRecipes(data) {
-    if (!data || !Array.isArray(data.recipes)) { showError("De gerechten konden niet worden gelezen."); return; }
-    state.recipes = data.recipes.slice().sort(function (a, b) { return a.title.localeCompare(b.title, "nl", { sensitivity: "base" }); });
-    status.hidden = true; library.hidden = false; renderList();
-    if (!state.recipes.length) { title.textContent = "Nog geen gerechten"; content.textContent = "De map Gerechten bevat momenteel geen Google Docs-documenten."; return; }
-    var id = hashId();
-    if (!findRecipe(id)) { selectRecipe(state.recipes[0].id, false); return; }
-    // Rechtstreeks op een gerecht binnengekomen: zet de homepage eronder in de
-    // geschiedenis, zodat 'terug' daar uitkomt en niet op de vorige website.
-    if (!(history.state && history.state.recipe)) {
-      history.replaceState(null, "", location.pathname + location.search);
-      history.pushState({ recipe: true }, "", "#" + encodeURIComponent(id));
-    }
-    selectRecipe(id, true);
-  }
-
-  function showError(message) { status.textContent = message; status.classList.add("is-error"); status.hidden = false; library.hidden = true; }
-
   function loadRecipes() {
     var endpoint = window.RECEPTEN_API_URL || "";
     if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(endpoint)) { showError("De Google Drive-koppeling moet nog één keer worden ingesteld."); return; }
@@ -178,22 +131,334 @@
     // De web-app is openbaar. Zonder inlogcookies voorkomt dit dat Google bij
     // gebruikers met meerdere accounts naar een ongeldige /macros/u/... URL stuurt.
     request.crossOrigin = "anonymous";
-    var timeout = window.setTimeout(function () { request.remove(); showError("Google Drive reageert niet. Probeer de pagina later opnieuw te laden."); }, 15000);
+    var timeout = window.setTimeout(function () { request.remove(); window[callback] = function () {}; showError("Google Drive reageert niet. Probeer de pagina later opnieuw te laden."); }, 30000);
     window[callback] = function (data) {
       window.clearTimeout(timeout); request.remove(); delete window[callback];
-      if (data.error) { showError("De gerechten konden niet worden geladen: " + data.error); return; }
-      showRecipes(data);
+      if (data && data.error) { showError("De gerechten konden niet worden geladen: " + data.error); return; }
+      receive(data);
     };
     request.onerror = function () { window.clearTimeout(timeout); showError("De verbinding met Google Drive is mislukt."); };
     request.src = endpoint + "?callback=" + callback + "&t=" + Date.now(); document.head.appendChild(request);
   }
 
-  search.addEventListener("input", function () { state.query = search.value; renderList(); });
-  back.addEventListener("click", function () {
-    if (history.state && history.state.recipe) { history.back(); return; }
-    history.replaceState(null, "", location.pathname + location.search);
-    showHome();
+  function get(key) {
+    try { return localStorage.getItem(key); } catch (error) { return null; }
+  }
+
+  function save(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (error) { return false; /* Verder in het geheugen. */ }
+  }
+
+  function tell(text) {
+    message.textContent = text;
+    message.hidden = !text;
+  }
+
+  function button(text, click, name) {
+    var node = el("button", "action", text);
+    if (name) node.setAttribute("aria-label", name);
+    node.addEventListener("click", click);
+    return node;
+  }
+
+  var stored = true;
+  // Neem eerst wijzigingen uit andere tabbladen over, zodat die niet verloren gaan.
+  function latest() {
+    var raw = stored ? get("boodschappen.v1") : null;
+    if (raw !== null) basket = B.read(raw);
+  }
+
+  function persist() {
+    stored = save("boodschappen.v1", basket);
+    renderBasket();
+  }
+
+  function change(action) {
+    latest();
+    basket = B.change(basket, action);
+    persist();
+  }
+
+  function updateToggle() {
+    byId("toggle").textContent = basket.recipes[state.selectedId] ?
+      "Op je lijst — verwijderen" : "Zet op boodschappenlijst";
+  }
+
+  function renderItem(g, parent) {
+    var row = el("div", "grocery" + (g.checked ? " done" : ""));
+    var label = el("label"), box = el("input"), description = el("span", "", B.label(g));
+    box.type = "checkbox"; box.checked = g.checked;
+    box.addEventListener("change", function () {
+      latest();
+      if (box.checked) basket.checked[g.key] = true;
+      else delete basket.checked[g.key];
+      g.checked = box.checked;
+      row.classList.toggle("done", g.checked);
+      stored = save("boodschappen.v1", basket);
+      updateCount();
+    });
+    if (g.notes.length) description.appendChild(el("small", "", g.notes.join(" · ")));
+    if (Object.keys(basket.recipes).length > 1 && g.recipes.length) {
+      description.appendChild(el("small", "", g.recipes.join(", ")));
+    }
+    label.appendChild(box); label.appendChild(description); row.appendChild(label);
+    var link = el("a", "", "Bekijk");
+    link.href = "https://www.jumbo.com/producten/?searchType=keyword&searchTerms=" + encodeURIComponent(g.search.replace(/[\ud800-\udfff]/g, ""));
+    link.target = "_blank"; link.rel = "noopener noreferrer";
+    link.setAttribute("aria-label", "Bekijk " + g.product + " bij Jumbo");
+    row.appendChild(link);
+    if (g.extras.length) {
+      var remove = el("div", "remove");
+      g.extras.forEach(function (id) {
+        var item = basket.extras.find(function (extra) { return extra.id === id; });
+        remove.appendChild(button("×", function () { change({removeExtra:id}); }, "Verwijder " + item.text));
+      });
+      row.appendChild(remove);
+    }
+    parent.appendChild(row);
+  }
+
+  function updateCount() {
+    byId("shopping-button").textContent = "Boodschappen (" + groups.filter(function (g) {
+      return !g.checked;
+    }).length + ")";
+  }
+
+  function renderBasket() {
+    groups = B.merge(B.entries(basket));
+    groups.forEach(function (g) { g.checked = !!basket.checked[g.key]; });
+    updateCount(); updateToggle();
+    var chosen = byId("chosen"), container = byId("groups");
+    var expanded = container.querySelector("details[open]");
+    chosen.textContent = ""; container.textContent = "";
+    Object.keys(basket.recipes).forEach(function (id) {
+      var name = basket.recipes[id].title, chip = el("span", "chip");
+      chip.appendChild(button(name, function () { openRecipe(id); }));
+      chip.appendChild(button("×", function () { change({removeRecipe:id}); }, "Verwijder " + name));
+      chosen.appendChild(chip);
+    });
+    if (!groups.length) container.appendChild(el("p", "", "Je boodschappenlijst is leeg."));
+    B.sections.concat(["Heb je dit nog in huis?"]).forEach(function (section, i) {
+      var pantry = i === B.sections.length;
+      var items = groups.filter(function (g) { return pantry ? g.pantry : !g.pantry && g.section === section; });
+      if (!items.length) return;
+      var block = el(pantry ? "details" : "section"), rows = el("div", "rows");
+      if (pantry) block.open = !!expanded;
+      block.appendChild(el(pantry ? "summary" : "h2", "", section));
+      items.forEach(function (g) { renderItem(g, rows); });
+      block.appendChild(rows); container.appendChild(block);
+    });
+    byId("copy").disabled = !Object.keys(basket.recipes).length;
+  }
+
+  function copy(text) {
+    if (!navigator.clipboard) { window.prompt("Kopieer deze tekst", text); return; }
+    navigator.clipboard.writeText(text).then(function () { tell("Gekopieerd."); },
+      function () { window.prompt("Kopieer deze tekst", text); });
+  }
+
+  byId("share").onclick = function () {
+    var text = B.shareText(groups);
+    if (!text) { tell("Geen open boodschappen om te delen."); return; }
+    if (!navigator.share) { copy(text); return; }
+    navigator.share({text:text}).catch(function (error) { if (error.name !== "AbortError") copy(text); });
+  };
+  byId("copy").onclick = function () {
+    var ids = Object.keys(basket.recipes);
+    if (ids.length > 50) { tell("Een link kan maximaal 50 recepten bevatten."); return; }
+    copy(location.origin + location.pathname + "#lijst=" + ids.join(","));
+  };
+  byId("clear").onclick = function () {
+    if (window.confirm("Wil je de hele boodschappenlijst leegmaken?")) { basket = B.empty(); persist(); tell(""); }
+  };
+  byId("extra-form").onsubmit = function (event) {
+    event.preventDefault();
+    var input = byId("extra"), text = input.value.trim();
+    if (!text) return;
+    if (B.parse(text).key === "water") { tell("Water wordt niet op de lijst gezet."); return; }
+    change({extra:{id:Date.now() + "-" + Math.random(), text:text}});
+    input.value = ""; input.focus(); tell("");
+  };
+
+  function addRecipes(ids) {
+    var skipped = [], add = [];
+    ids.forEach(function (id) {
+      if (basket.recipes[id]) return;
+      var recipe = findRecipe(id);
+      if (!recipe) { skipped.push("Onbekend gerecht overgeslagen."); return; }
+      var lines = B.ingredientLines(recipe.text);
+      if (!lines.length) { skipped.push(recipe.title + " heeft geen ingrediëntregels en is overgeslagen."); return; }
+      add.push({id:id, title:recipe.title, lines:lines});
+    });
+    if (add.length) change({add:add});
+    tell(skipped.join(" "));
+  }
+  byId("toggle").onclick = function () {
+    tell("");
+    if (basket.recipes[state.selectedId]) change({removeRecipe:state.selectedId});
+    else addRecipes([state.selectedId]);
+  };
+  window.addEventListener("storage", function (event) {
+    if (stored && (event.key === "boodschappen.v1" || event.key === null)) {
+      basket = B.read(get("boodschappen.v1")); renderBasket();
+    }
   });
-  window.addEventListener("popstate", function () { if (state.recipes.length) applyLocation(); });
-  loadRecipes();
+
+  var wake = byId("wake"), sentinel = null, wanted = false, requesting = false;
+  function setWake(on) {
+    wanted = on;
+    wake.setAttribute("aria-pressed", String(on));
+    if (!on && sentinel) { sentinel.release().catch(function () {}); sentinel = null; }
+    if (!on || requesting || sentinel || document.hidden) return;
+    requesting = true;
+    navigator.wakeLock.request("screen").then(function (lock) {
+      requesting = false;
+      if (!wanted) { lock.release(); return; }
+      sentinel = lock;
+      lock.addEventListener("release", function () { if (sentinel !== lock) return; sentinel = null; if (!document.hidden) setWake(false); });
+    }, function () { requesting = false; setWake(false); tell("Het scherm kan niet aan blijven."); });
+  }
+  wake.hidden = !navigator.wakeLock;
+  wake.onclick = function () { setWake(!wanted); };
+  document.addEventListener("visibilitychange", function () { if (wanted) setWake(true); });
+
+  function select(recipe) {
+    if (rendered && (!recipe || recipe.id !== rendered.id)) setWake(false);
+    state.selectedId = recipe ? recipe.id : "";
+    if (recipe && JSON.stringify(recipe) !== JSON.stringify(rendered)) renderDocument(recipe);
+    if (!recipe) title.textContent = content.textContent = updated.textContent = "";
+    rendered = recipe || null;
+    byId("recipe-detail").hidden = !recipe;
+    markSelected(); updateToggle();
+  }
+
+  function openRecipe(id) {
+    var url = "#" + encodeURIComponent(id);
+    if (history.state && history.state.recipe) history.replaceState({recipe:true, fromList:history.state.fromList}, "", url);
+    else { if (shopping.hidden) listScroll = window.scrollY; history.pushState({recipe:true, fromList:!shopping.hidden}, "", url); }
+    route();
+    window.scrollTo(0, 0);
+    if (!pending && findRecipe(id)) title.focus({preventScroll:true});
+  }
+
+  function route() {
+    pending = false; tell("");
+    var id = hashId(), importing = location.hash.indexOf("#lijst=") === 0;
+    var onList = id === "boodschappen" || importing;
+    shopping.hidden = !onList;
+    count.hidden = onList;
+    library.hidden = onList || !loaded;
+    status.hidden = onList || (loaded && !failed);
+    library.classList.remove("show-detail");
+    if (onList) {
+      setWake(false);
+      if (importing) {
+        var ids = B.linkIds(location.hash);
+        if (loading && ids.some(function (key) { return !findRecipe(key) && !basket.recipes[key]; })) {
+          pending = true; tell("Gerechten laden…"); return;
+        }
+        addRecipes(ids);
+        history.replaceState({list:true}, "", "#boodschappen");
+      }
+      return;
+    }
+    if (id && !findRecipe(id)) {
+      if (loading) {
+        pending = true; tell("Gerecht laden…"); status.hidden = true;
+        byId("recipe-detail").hidden = true; setWake(false); return;
+      }
+      history.replaceState(null, "", home); tell("Gerecht niet gevonden."); id = "";
+    }
+    if (id) {
+      select(findRecipe(id)); library.classList.add("show-detail");
+      back.textContent = history.state && history.state.fromList ? "← Boodschappen" : "← Alle gerechten";
+    } else {
+      setWake(false);
+      select(findRecipe(state.selectedId) || state.recipes[0]);
+    }
+  }
+
+  function valid(data) {
+    return data && Array.isArray(data.recipes) && data.recipes.every(function (r) {
+      return r && typeof r.id === "string" && r.id && typeof r.title === "string" && typeof r.text === "string" &&
+        (!r.updated || typeof r.updated === "string");
+    });
+  }
+
+  function display(data) {
+    loaded = true;
+    state.recipes = data.recipes.slice().sort(function (a, b) { return a.title.localeCompare(b.title, "nl", {sensitivity:"base"}); });
+    var focus = document.activeElement, y = window.scrollY;
+    var focusedSource = content.contains(focus) && focus.tagName === "A";
+    var focusedId = list.contains(focus) && focus.dataset.id;
+    renderList();
+    select(findRecipe(state.selectedId) || state.recipes[0]);
+    if (shopping.hidden) { status.hidden = true; library.hidden = false; }
+    if (focusedId) {
+      Array.prototype.some.call(list.querySelectorAll("button"), function (node) {
+        if (node.dataset.id !== focusedId) return false;
+        node.focus({preventScroll:true}); return true;
+      });
+    }
+    if (focusedSource && content.querySelector("a")) content.querySelector("a").focus({preventScroll:true});
+    window.scrollTo({top:y, behavior:"instant"});
+  }
+
+  function receive(data) {
+    if (!valid(data)) { showError("De gerechten konden niet worden gelezen."); return; }
+    loading = false;
+    var removed = library.classList.contains("show-detail") && !data.recipes.some(function (r) {
+      return r.id === state.selectedId;
+    });
+    save("gerechten.v1", data);
+    if (!loaded || JSON.stringify(data.recipes) !== previous) display(data);
+    if (pending || removed) route();
+  }
+
+  function showError(text) {
+    failed = true;
+    loading = false;
+    status.textContent = loaded ? "Verversen mislukt. Je ziet de laatste kopie." : text;
+    status.classList.toggle("is-error", !loaded);
+    if (pending) route();
+    status.hidden = !shopping.hidden;
+  }
+
+  byId("shopping-button").onclick = function () {
+    if (!shopping.hidden) return;
+    if (!hashId()) listScroll = window.scrollY;
+    history.pushState({list:true}, "", "#boodschappen");
+    route(); window.scrollTo(0, 0); byId("shopping-title").focus({preventScroll:true});
+  };
+  back.onclick = byId("shopping-back").onclick = function () { history.back(); };
+  search.addEventListener("input", function () {
+    state.query = search.value;
+    if (!shopping.hidden || pending || (mobile.matches && hashId())) {
+      history.replaceState(null, "", home);
+      route();
+    }
+    renderList();
+  });
+  window.addEventListener("popstate", function () {
+    route();
+    if (!hashId()) {
+      var selected = list.querySelector('[aria-current="true"]');
+      if (selected) selected.focus({preventScroll:true});
+      window.scrollTo(0, listScroll);
+    }
+  });
+  mobile.addEventListener("change", function () {
+    if (mobile.matches && !library.classList.contains("show-detail")) setWake(false);
+  });
+
+  var cached, previous;
+  try { cached = JSON.parse(get("gerechten.v1")); } catch (error) { cached = null; }
+  if (valid(cached)) { previous = JSON.stringify(cached.recipes); display(cached); }
+  var hash = location.hash;
+  if (hash && !history.state) {
+    history.replaceState(null, "", home);
+    history.pushState(/^#(boodschappen$|lijst=)/.test(hash) ? {list:true} : {recipe:true}, "", hash);
+  }
+  renderBasket(); route(); loadRecipes();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(function () {});
 })();

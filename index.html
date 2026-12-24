@@ -11,9 +11,10 @@
   <meta property="og:type" content="website">
   <link rel="canonical" href="https://recepten.michielmeilink.com/">
   <link rel="stylesheet" href="/styles.css?v=2">
-  <link rel="stylesheet" href="/app.css?v=20260913-compact">
+  <link rel="stylesheet" href="/app.css?v=20261224">
   <script src="/config.js?v=2"></script>
-  <script src="/app.js?v=20261114-terug" defer></script>
+  <script src="/lijst.js?v=20261224" defer></script>
+  <script src="/app.js?v=20261224" defer></script>
 </head>
 <body class="library-body">
   <header class="site-header library-header">
@@ -34,6 +35,24 @@
         <input id="search" type="search" placeholder="Zoek een gerecht…" autocomplete="off">
       </label>
       <span id="recipe-count" class="recipe-count" aria-live="polite"></span>
+      <button id="shopping-button" class="action">Boodschappen (0)</button>
+    </section>
+
+    <p id="message" role="status" hidden></p>
+    <section id="shopping" hidden>
+      <button id="shopping-back" class="action">← Terug</button>
+      <h1 tabindex="-1" id="shopping-title">Boodschappen</h1>
+      <div id="chosen" class="actions"></div>
+      <form id="extra-form">
+        <input id="extra" aria-label="Eigen boodschap" placeholder="Bijv. 2 appels" required>
+        <button class="action">Toevoegen</button>
+      </form>
+      <div id="groups"></div>
+      <div class="actions">
+        <button class="action" id="share">Deel lijst</button>
+        <button class="action" id="copy">Kopieer link voor ander apparaat</button>
+        <button class="action" id="clear">Lijst leegmaken</button>
+      </div>
     </section>
 
     <p id="status" class="library-status" role="status">Gerechten laden…</p>
@@ -48,6 +67,10 @@
         <button id="back-button" class="back-button" type="button">← Alle gerechten</button>
         <p class="document-label">Uit mijn receptenboek</p>
         <h1 id="recipe-title" tabindex="-1"></h1>
+        <div class="actions">
+          <button class="action" id="toggle">Zet op boodschappenlijst</button>
+          <button class="action" id="wake" aria-pressed="false" hidden>Scherm aan houden</button>
+        </div>
         <div id="recipe-content" class="document-content"></div>
         <p id="recipe-updated" class="document-updated"></p>
       </article>
