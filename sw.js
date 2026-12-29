@@ -1,4 +1,4 @@
-var CACHE = "gerechten-20261224-5";
+var CACHE = "gerechten-20261229-1";
 var FILES = ["/", "/styles.css?v=2", "/app.css?v=20261224-5", "/config.js?v=2",
   "/lijst.js?v=20261224-5", "/app.js?v=20261224-5"];
 
